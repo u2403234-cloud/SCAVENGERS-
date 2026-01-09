@@ -1,0 +1,708 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>3D Object Viewer</title>
+    <style>
+        /* ===== CSS Reset & Base Styles ===== */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f0f23 100%);
+            min-height: 100vh;
+            color: #e0e0e0;
+            overflow-x: hidden;
+        }
+
+        /* ===== Main Container ===== */
+        .container {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            padding: 2rem;
+        }
+
+        /* ===== Header Styles ===== */
+        .header {
+            text-align: center;
+            margin-bottom: 2rem;
+        }
+
+        .header h1 {
+            font-size: 2rem;
+            font-weight: 300;
+            letter-spacing: 0.1em;
+            color: #ffffff;
+            margin-bottom: 0.5rem;
+        }
+
+        .header p {
+            font-size: 0.9rem;
+            color: #888;
+            font-weight: 300;
+        }
+
+        /* ===== Canvas Container ===== */
+        .canvas-wrapper {
+            position: relative;
+            width: 100%;
+            max-width: 600px;
+            aspect-ratio: 1;
+            border-radius: 12px;
+            overflow: hidden;
+            background: rgba(255, 255, 255, 0.02);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+        }
+
+        #canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            cursor: pointer;
+        }
+
+        /* ===== Interaction Hint ===== */
+        .hint {
+            position: absolute;
+            bottom: 1rem;
+            left: 50%;
+            transform: translateX(-50%);
+            font-size: 0.75rem;
+            color: #666;
+            background: rgba(0, 0, 0, 0.5);
+            padding: 0.5rem 1rem;
+            border-radius: 20px;
+            transition: opacity 0.3s ease;
+        }
+
+        .hint.hidden {
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        /* ===== Information Panel ===== */
+        .info-panel {
+            width: 100%;
+            max-width: 600px;
+            margin-top: 2rem;
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: 12px;
+            padding: 1.5rem;
+            opacity: 0;
+            transform: translateY(20px);
+            transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+            pointer-events: none;
+        }
+
+        .info-panel.visible {
+            opacity: 1;
+            transform: translateY(0);
+            pointer-events: auto;
+        }
+
+        .info-panel h2 {
+            font-size: 1rem;
+            font-weight: 500;
+            color: #fff;
+            margin-bottom: 1rem;
+            padding-bottom: 0.75rem;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .info-panel h2::before {
+            content: '';
+            width: 8px;
+            height: 8px;
+            background: #4a9eff;
+            border-radius: 50%;
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+
+        .info-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+            gap: 1rem;
+        }
+
+        .info-item {
+            background: rgba(255, 255, 255, 0.02);
+            padding: 1rem;
+            border-radius: 8px;
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            transition: background 0.3s ease;
+        }
+
+        .info-item:hover {
+            background: rgba(255, 255, 255, 0.05);
+        }
+
+        .info-item label {
+            display: block;
+            font-size: 0.7rem;
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+            color: #666;
+            margin-bottom: 0.4rem;
+        }
+
+        .info-item span {
+            font-size: 1.1rem;
+            font-weight: 500;
+            color: #fff;
+        }
+
+        .info-item span.highlight {
+            color: #4a9eff;
+        }
+
+        /* ===== Close Button ===== */
+        .close-btn {
+            position: absolute;
+            top: 1rem;
+            right: 1rem;
+            width: 30px;
+            height: 30px;
+            border: none;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 50%;
+            color: #888;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.3s ease;
+        }
+
+        .close-btn:hover {
+            background: rgba(255, 255, 255, 0.2);
+            color: #fff;
+        }
+
+        .info-panel {
+            position: relative;
+        }
+
+        /* ===== Responsive Design ===== */
+        @media (max-width: 768px) {
+            .container {
+                padding: 1rem;
+            }
+
+            .header h1 {
+                font-size: 1.5rem;
+            }
+
+            .canvas-wrapper {
+                max-width: 100%;
+            }
+
+            .info-grid {
+                grid-template-columns: repeat(2, 1fr);
+            }
+
+            .info-panel {
+                padding: 1rem;
+            }
+        }
+
+        @media (max-width: 480px) {
+            .info-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- Header Section -->
+        <header class="header">
+            <h1>3D OBJECT VIEWER</h1>
+            <p>Interactive Three.js Demonstration</p>
+        </header>
+
+        <!-- Three.js Canvas Container -->
+        <div class="canvas-wrapper">
+            <canvas id="canvas"></canvas>
+            <div class="hint" id="hint">Click the object for details</div>
+        </div>
+
+        <!-- Information Panel (hidden by default) -->
+        <div class="info-panel" id="infoPanel">
+            <button class="close-btn" id="closeBtn" aria-label="Close panel">✕</button>
+            <h2>Object Information</h2>
+            <div class="info-grid">
+                <div class="info-item">
+                    <label>Name</label>
+                    <span id="objectName">—</span>
+                </div>
+                <div class="info-item">
+                    <label>Geometry</label>
+                    <span id="geometryType">—</span>
+                </div>
+                <div class="info-item">
+                    <label>Vertices</label>
+                    <span id="vertices" class="highlight">—</span>
+                </div>
+                <div class="info-item">
+                    <label>Faces</label>
+                    <span id="faces" class="highlight">—</span>
+                </div>
+                <div class="info-item">
+                    <label>Rotation Speed</label>
+                    <span id="rotationSpeed">—</span>
+                </div>
+                <div class="info-item">
+                    <label>Status</label>
+                    <span id="status">Active</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Three.js Library -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+
+    <script>
+        /**
+         * =====================================================
+         * 3D Object Viewer - Three.js Interactive Demo
+         * =====================================================
+         * Features:
+         * - Continuous rotation animation
+         * - Hover detection with scale/glow effect
+         * - Click interaction with info panel
+         * - Raycasting for mouse interaction
+         * =====================================================
+         */
+
+        // ===== Global Variables =====
+        let scene, camera, renderer, cube;
+        let raycaster, mouse;
+        let isHovered = false;
+        let isPanelVisible = false;
+        let isRotating = true; // Controls auto-rotation
+        let isDragging = false; // Track mouse drag state
+
+        // Mouse drag tracking for manual rotation
+        let previousMousePosition = { x: 0, y: 0 };
+
+        // Animation parameters
+        const rotationSpeed = {
+            x: 0.005,
+            y: 0.008
+        };
+
+        // Scale parameters for hover effect
+        const normalScale = 1;
+        const hoverScale = 1.1;
+        const scaleSpeed = 0.08;
+
+        // ===== DOM Elements =====
+        const canvas = document.getElementById('canvas');
+        const infoPanel = document.getElementById('infoPanel');
+        const hint = document.getElementById('hint');
+        const closeBtn = document.getElementById('closeBtn');
+
+        /**
+         * Initialize the Three.js scene
+         */
+        function init() {
+            // Create scene
+            scene = new THREE.Scene();
+
+            // Setup camera with perspective projection
+            const aspectRatio = canvas.clientWidth / canvas.clientHeight;
+            camera = new THREE.PerspectiveCamera(45, aspectRatio, 0.1, 1000);
+            camera.position.z = 5;
+
+            // Setup renderer with antialiasing for smooth edges
+            renderer = new THREE.WebGLRenderer({
+                canvas: canvas,
+                antialias: true,
+                alpha: true
+            });
+            renderer.setSize(canvas.clientWidth, canvas.clientHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            renderer.setClearColor(0x000000, 0);
+
+            // Create the 3D cube with custom geometry
+            createCube();
+
+            // Setup lighting
+            setupLights();
+
+            // Initialize raycaster for mouse interaction
+            raycaster = new THREE.Raycaster();
+            mouse = new THREE.Vector2();
+
+            // Add event listeners
+            setupEventListeners();
+
+            // Start animation loop
+            animate();
+        }
+
+        /**
+         * Create the main 3D cube object
+         */
+        function createCube() {
+            // Create box geometry
+            const geometry = new THREE.BoxGeometry(1.5, 1.5, 1.5, 2, 2, 2);
+
+            // Create material with subtle metallic look
+            const material = new THREE.MeshStandardMaterial({
+                color: 0x4a9eff,
+                metalness: 0.3,
+                roughness: 0.4,
+                emissive: 0x000000,
+                emissiveIntensity: 0
+            });
+
+            // Create mesh and add to scene
+            cube = new THREE.Mesh(geometry, material);
+            cube.name = 'Interactive Cube';
+            scene.add(cube);
+
+            // Store original emissive color for hover effect
+            cube.userData.originalEmissive = new THREE.Color(0x000000);
+            cube.userData.hoverEmissive = new THREE.Color(0x1a4a7a);
+        }
+
+        /**
+         * Setup scene lighting
+         */
+        function setupLights() {
+            // Ambient light for base illumination
+            const ambientLight = new THREE.AmbientLight(0xffffff, 0.4);
+            scene.add(ambientLight);
+
+            // Main directional light
+            const mainLight = new THREE.DirectionalLight(0xffffff, 0.8);
+            mainLight.position.set(5, 5, 5);
+            scene.add(mainLight);
+
+            // Secondary fill light
+            const fillLight = new THREE.DirectionalLight(0x4a9eff, 0.3);
+            fillLight.position.set(-5, -5, -5);
+            scene.add(fillLight);
+
+            // Top rim light for depth
+            const rimLight = new THREE.DirectionalLight(0xffffff, 0.2);
+            rimLight.position.set(0, 10, 0);
+            scene.add(rimLight);
+        }
+
+        /**
+         * Setup all event listeners
+         */
+        function setupEventListeners() {
+            // Mouse move for hover detection and drag rotation
+            canvas.addEventListener('mousemove', onMouseMove);
+
+            // Mouse click for toggling rotation
+            canvas.addEventListener('click', onMouseClick);
+
+            // Mouse down/up for drag interaction
+            canvas.addEventListener('mousedown', onMouseDown);
+            canvas.addEventListener('mouseup', onMouseUp);
+
+            // Mouse leave to reset hover state
+            canvas.addEventListener('mouseleave', onMouseLeave);
+
+            // Close button for info panel
+            closeBtn.addEventListener('click', closeInfoPanel);
+
+            // Window resize handler
+            window.addEventListener('resize', onWindowResize);
+
+            // Touch support for mobile
+            canvas.addEventListener('touchstart', onTouchStart, { passive: false });
+            canvas.addEventListener('touchmove', onTouchMove, { passive: false });
+            canvas.addEventListener('touchend', onTouchEnd, { passive: true });
+        }
+
+        /**
+         * Handle mouse down for starting drag
+         */
+        function onMouseDown(event) {
+            // Check if clicking on the cube
+            const rect = canvas.getBoundingClientRect();
+            mouse.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
+            mouse.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
+
+            raycaster.setFromCamera(mouse, camera);
+            const intersects = raycaster.intersectObject(cube);
+
+            if (intersects.length > 0 && !isRotating) {
+                isDragging = true;
+                previousMousePosition = { x: event.clientX, y: event.clientY };
+                canvas.style.cursor = 'grabbing';
+            }
+        }
+
+        /**
+         * Handle mouse up for ending drag
+         */
+        function onMouseUp() {
+            isDragging = false;
+            if (!isRotating && isHovered) {
+                canvas.style.cursor = 'grab';
+            }
+        }
+
+        /**
+         * Handle mouse movement for hover detection and drag rotation
+         */
+        function onMouseMove(event) {
+            // Calculate normalized device coordinates
+            const rect = canvas.getBoundingClientRect();
+            mouse.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
+            mouse.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
+
+            // If dragging, rotate the cube manually
+            if (isDragging && !isRotating) {
+                const deltaX = event.clientX - previousMousePosition.x;
+                const deltaY = event.clientY - previousMousePosition.y;
+
+                // Apply rotation based on mouse movement
+                cube.rotation.y += deltaX * 0.01;
+                cube.rotation.x += deltaY * 0.01;
+
+                previousMousePosition = { x: event.clientX, y: event.clientY };
+            }
+
+            // Perform raycast for hover detection
+            checkIntersection();
+        }
+
+        /**
+         * Handle mouse click for toggling rotation and showing info panel
+         */
+        function onMouseClick(event) {
+            // Don't trigger click if we were dragging
+            if (isDragging) return;
+
+            // Calculate normalized device coordinates
+            const rect = canvas.getBoundingClientRect();
+            mouse.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
+            mouse.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
+
+            // Check if cube was clicked
+            raycaster.setFromCamera(mouse, camera);
+            const intersects = raycaster.intersectObject(cube);
+
+            if (intersects.length > 0) {
+                // Toggle rotation state
+                isRotating = !isRotating;
+                
+                // Show info panel
+                showInfoPanel();
+                
+                // Update hint text
+                if (!isRotating) {
+                    hint.textContent = 'Drag to rotate • Click to resume';
+                    hint.classList.remove('hidden');
+                } else {
+                    hint.textContent = 'Click the object for details';
+                }
+            }
+        }
+
+        /**
+         * Handle mouse leaving the canvas
+         */
+        function onMouseLeave() {
+            isHovered = false;
+            isDragging = false;
+        }
+
+        /**
+         * Handle touch start for mobile
+         */
+        function onTouchStart(event) {
+            if (event.touches.length === 1) {
+                const rect = canvas.getBoundingClientRect();
+                mouse.x = ((event.touches[0].clientX - rect.left) / rect.width) * 2 - 1;
+                mouse.y = -((event.touches[0].clientY - rect.top) / rect.height) * 2 + 1;
+
+                raycaster.setFromCamera(mouse, camera);
+                const intersects = raycaster.intersectObject(cube);
+
+                if (intersects.length > 0) {
+                    if (isRotating) {
+                        // First tap: stop rotation and show panel
+                        isRotating = false;
+                        showInfoPanel();
+                        hint.textContent = 'Drag to rotate • Tap to resume';
+                        hint.classList.remove('hidden');
+                    }
+                    // Start dragging for manual rotation
+                    isDragging = true;
+                    previousMousePosition = { 
+                        x: event.touches[0].clientX, 
+                        y: event.touches[0].clientY 
+                    };
+                    event.preventDefault();
+                }
+            }
+        }
+
+        /**
+         * Handle touch move for mobile drag rotation
+         */
+        function onTouchMove(event) {
+            if (isDragging && !isRotating && event.touches.length === 1) {
+                const deltaX = event.touches[0].clientX - previousMousePosition.x;
+                const deltaY = event.touches[0].clientY - previousMousePosition.y;
+
+                cube.rotation.y += deltaX * 0.01;
+                cube.rotation.x += deltaY * 0.01;
+
+                previousMousePosition = { 
+                    x: event.touches[0].clientX, 
+                    y: event.touches[0].clientY 
+                };
+                event.preventDefault();
+            }
+        }
+
+        /**
+         * Handle touch end for mobile
+         */
+        function onTouchEnd() {
+            isDragging = false;
+        }
+
+        /**
+         * Check for ray intersection with cube
+         */
+        function checkIntersection() {
+            raycaster.setFromCamera(mouse, camera);
+            const intersects = raycaster.intersectObject(cube);
+            isHovered = intersects.length > 0;
+
+            // Update cursor style based on state
+            if (isHovered) {
+                if (isDragging) {
+                    canvas.style.cursor = 'grabbing';
+                } else if (!isRotating) {
+                    canvas.style.cursor = 'grab';
+                } else {
+                    canvas.style.cursor = 'pointer';
+                }
+            } else {
+                canvas.style.cursor = 'default';
+            }
+        }
+
+        /**
+         * Show the information panel with object details
+         */
+        function showInfoPanel() {
+            // Get geometry information
+            const geometry = cube.geometry;
+            const vertices = geometry.attributes.position.count;
+            const faces = geometry.index ? geometry.index.count / 3 : vertices / 3;
+
+            // Update panel content
+            document.getElementById('objectName').textContent = cube.name;
+            document.getElementById('geometryType').textContent = 'BoxGeometry';
+            document.getElementById('vertices').textContent = vertices;
+            document.getElementById('faces').textContent = Math.floor(faces);
+            document.getElementById('rotationSpeed').textContent = 
+                isRotating ? `${(rotationSpeed.y * 1000).toFixed(1)} units/s` : 'Paused';
+            document.getElementById('status').textContent = isRotating ? 'Rotating' : 'Interactive';
+
+            // Show panel with animation
+            infoPanel.classList.add('visible');
+            isPanelVisible = true;
+
+            // Hide hint
+            hint.classList.add('hidden');
+        }
+
+        /**
+         * Close the information panel
+         */
+        function closeInfoPanel() {
+            infoPanel.classList.remove('visible');
+            isPanelVisible = false;
+        }
+
+        /**
+         * Handle window resize
+         */
+        function onWindowResize() {
+            const width = canvas.clientWidth;
+            const height = canvas.clientHeight;
+
+            camera.aspect = width / height;
+            camera.updateProjectionMatrix();
+
+            renderer.setSize(width, height);
+        }
+
+        /**
+         * Update hover effect (scale and glow)
+         */
+        function updateHoverEffect() {
+            // Target scale based on hover state
+            const targetScale = isHovered ? hoverScale : normalScale;
+
+            // Smoothly interpolate current scale to target
+            cube.scale.x += (targetScale - cube.scale.x) * scaleSpeed;
+            cube.scale.y += (targetScale - cube.scale.y) * scaleSpeed;
+            cube.scale.z += (targetScale - cube.scale.z) * scaleSpeed;
+
+            // Update emissive glow effect
+            const targetEmissive = isHovered ? 
+                cube.userData.hoverEmissive : 
+                cube.userData.originalEmissive;
+
+            cube.material.emissive.lerp(targetEmissive, scaleSpeed);
+            cube.material.emissiveIntensity = isHovered ? 0.5 : 0;
+        }
+
+        /**
+         * Main animation loop
+         */
+        function animate() {
+            // Request next frame
+            requestAnimationFrame(animate);
+
+            // Rotate the cube continuously only if auto-rotation is enabled
+            if (isRotating) {
+                cube.rotation.x += rotationSpeed.x;
+                cube.rotation.y += rotationSpeed.y;
+            }
+
+            // Update hover effects
+            updateHoverEffect();
+
+            // Render the scene
+            renderer.render(scene, camera);
+        }
+
+        // ===== Initialize on DOM ready =====
+        document.addEventListener('DOMContentLoaded', init);
+    </script>
+</body>
+</html>
